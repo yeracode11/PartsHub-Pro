@@ -157,6 +157,9 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => _MainScreenState();
 }
 
+/// Раздел WhatsApp включается флагом сборки `--dart-define=WHATSAPP_ENABLED=true`.
+const bool _whatsAppEnabled = bool.fromEnvironment('WHATSAPP_ENABLED');
+
 class _MainScreenState extends State<MainScreen> {
   int _selectedIndex = 0;
   bool _warehouseMenuExpanded = false;
@@ -216,8 +219,9 @@ class _MainScreenState extends State<MainScreen> {
 
   /// Гость видит все пункты меню. Вошедший кладовщик — только склад и настройки.
   bool _canAccessSection(String section, AuthState authState) {
-    // Модуль WhatsApp временно скрыт из меню (экран и код сохранены).
-    if (section == 'whatsapp') return false;
+    // Модуль WhatsApp скрыт, пока не включён при сборке:
+    // flutter run --release --dart-define=WHATSAPP_ENABLED=true
+    if (section == 'whatsapp' && !_whatsAppEnabled) return false;
 
     if (authState is! AuthAuthenticated) return true;
 
