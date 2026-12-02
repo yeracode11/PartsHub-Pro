@@ -78,6 +78,7 @@ class WhatsAppChatSummary {
     required this.lastMessage,
     required this.lastIsOutbound,
     required this.lastAt,
+    this.windowOpen,
   });
 
   final String phone;
@@ -85,6 +86,9 @@ class WhatsAppChatSummary {
   final String lastMessage;
   final bool lastIsOutbound;
   final DateTime lastAt;
+
+  /// Только официальный канал: писал ли покупатель за последние 24 часа.
+  final bool? windowOpen;
 
   String get title => (name ?? '').trim().isNotEmpty ? name!.trim() : '+$phone';
 
@@ -97,6 +101,7 @@ class WhatsAppChatSummary {
       lastAt:
           DateTime.tryParse(json['lastAt'] as String? ?? '')?.toLocal() ??
           DateTime.now(),
+      windowOpen: json['windowOpen'] as bool?,
     );
   }
 }
@@ -164,35 +169,5 @@ class WhatsAppWebService {
       data: {'botEnabled': enabled},
     );
     return WhatsAppWebStatus.fromJson(_map(res.data));
-  }
-
-  Future<List<WhatsAppChatSummary>> chats() async {
-    final res = await _api.dio.get('/api/whatsapp/web/chats');
-    final data = res.data;
-    if (data is! List) return const [];
-    return data
-        .whereType<Map>()
-        .map((e) => WhatsAppChatSummary.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
-  }
-
-  Future<List<WhatsAppChatMessage>> messages(String phone) async {
-    final res = await _api.dio.get(
-      '/api/whatsapp/web/chats/$phone/messages',
-      queryParameters: {'limit': 100},
-    );
-    final data = res.data;
-    if (data is! List) return const [];
-    return data
-        .whereType<Map>()
-        .map((e) => WhatsAppChatMessage.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
-  }
-
-  Future<void> send(String phone, String text) async {
-    await _api.dio.post(
-      '/api/whatsapp/web/chats/$phone/send',
-      data: {'text': text},
-    );
   }
 }

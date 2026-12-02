@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:autohub_b2b/core/theme.dart';
 import 'package:autohub_b2b/services/api/api_client.dart';
 import 'package:autohub_b2b/services/api/api_user_message.dart';
+import 'package:autohub_b2b/services/api/whatsapp_chat_api.dart';
 import 'package:autohub_b2b/services/api/whatsapp_web_service.dart';
 import 'package:autohub_b2b/screens/whatsapp/whatsapp_chats_screen.dart';
 
@@ -227,7 +228,8 @@ class _WhatsAppWebCardState extends State<WhatsAppWebCard> {
                 ),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => const WhatsAppChatsScreen(),
+                    builder: (_) =>
+                        const WhatsAppChatsScreen(channel: WhatsAppChannel.web),
                   ),
                 ),
               ),

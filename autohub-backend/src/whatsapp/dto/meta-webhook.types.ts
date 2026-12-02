@@ -41,4 +41,6 @@ export interface ParsedMetaInboundEvent {
   recipientWaId: string;
   type: string;
   textBody?: string;
+  /** Имя покупателя из профиля WhatsApp (contacts[].profile.name). */
+  profileName?: string;
 }

@@ -5,7 +5,10 @@ import 'package:intl/intl.dart';
 import 'package:autohub_b2b/core/theme.dart';
 import 'package:autohub_b2b/services/api/api_client.dart';
 import 'package:autohub_b2b/services/api/api_user_message.dart';
+import 'package:dio/dio.dart';
+import 'package:autohub_b2b/services/api/whatsapp_chat_api.dart';
 import 'package:autohub_b2b/services/api/whatsapp_web_service.dart';
+import 'package:autohub_b2b/screens/whatsapp/send_template_sheet.dart';
 
 /// Переписка с одним покупателем. Новые сообщения подтягиваются раз в 3 секунды.
 class WhatsAppChatScreen extends StatefulWidget {
@@ -13,17 +16,19 @@ class WhatsAppChatScreen extends StatefulWidget {
     super.key,
     required this.phone,
     required this.title,
+    required this.channel,
   });
 
   final String phone;
   final String title;
+  final WhatsAppChannel channel;
 
   @override
   State<WhatsAppChatScreen> createState() => _WhatsAppChatScreenState();
 }
 
 class _WhatsAppChatScreenState extends State<WhatsAppChatScreen> {
-  late final WhatsAppWebService _service;
+  late final WhatsAppChatApi _service;
   final _input = TextEditingController();
   final _scroll = ScrollController();
   List<WhatsAppChatMessage>? _messages;
@@ -33,7 +38,7 @@ class _WhatsAppChatScreenState extends State<WhatsAppChatScreen> {
   @override
   void initState() {
     super.initState();
-    _service = WhatsAppWebService(ApiClient());
+    _service = WhatsAppChatApi(ApiClient(), widget.channel);
     _load(scrollToEnd: true);
     _timer = Timer.periodic(const Duration(seconds: 3), (_) => _load());
   }
@@ -67,6 +72,8 @@ class _WhatsAppChatScreenState extends State<WhatsAppChatScreen> {
     });
   }
 
+  bool get _isMeta => widget.channel == WhatsAppChannel.meta;
+
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _sending) return;
@@ -77,15 +84,41 @@ class _WhatsAppChatScreenState extends State<WhatsAppChatScreen> {
       _input.clear();
       await _load(scrollToEnd: true);
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(userFacingApiMessage(e, prefix: 'Не отправлено')),
-          backgroundColor: AppTheme.errorColor,
-        ),
-      );
+      final outsideWindow =
+          e is DioException &&
+          e.response?.statusCode == 409 &&
+          e.response?.data is Map &&
+          (e.response?.data as Map)['error'] == 'outside_window';
+      if (outsideWindow && _isMeta) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Покупатель не писал больше 24 часов. Отправьте шаблон.',
+            ),
+          ),
+        );
+        if (mounted) await _openTemplates();
+      } else {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(userFacingApiMessage(e, prefix: 'Не отправлено')),
+            backgroundColor: AppTheme.errorColor,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  /// Официальный канал: написать первым можно только одобренным шаблоном.
+  Future<void> _openTemplates() async {
+    final sent = await showSendTemplateSheet(
+      context,
+      api: _service,
+      phone: widget.phone,
+    );
+    if (sent == true) await _load(scrollToEnd: true);
   }
 
   @override
@@ -140,6 +173,14 @@ class _WhatsAppChatScreenState extends State<WhatsAppChatScreen> {
                       ),
                     ),
                   ),
+                  if (_isMeta) ...[
+                    const SizedBox(width: 4),
+                    IconButton(
+                      tooltip: 'Отправить шаблон',
+                      onPressed: _sending ? null : _openTemplates,
+                      icon: const Icon(Icons.article_outlined),
+                    ),
+                  ],
                   const SizedBox(width: 8),
                   IconButton.filled(
                     tooltip: 'Отправить',

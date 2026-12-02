@@ -5,19 +5,22 @@ import 'package:intl/intl.dart';
 import 'package:autohub_b2b/core/theme.dart';
 import 'package:autohub_b2b/services/api/api_client.dart';
 import 'package:autohub_b2b/services/api/api_user_message.dart';
+import 'package:autohub_b2b/services/api/whatsapp_chat_api.dart';
 import 'package:autohub_b2b/services/api/whatsapp_web_service.dart';
 import 'package:autohub_b2b/screens/whatsapp/whatsapp_chat_screen.dart';
 
-/// Все чаты WhatsApp магазина (канал по QR). Обновляется каждые 5 секунд.
+/// Все чаты WhatsApp магазина. Обновляется каждые 5 секунд.
 class WhatsAppChatsScreen extends StatefulWidget {
-  const WhatsAppChatsScreen({super.key});
+  const WhatsAppChatsScreen({super.key, required this.channel});
+
+  final WhatsAppChannel channel;
 
   @override
   State<WhatsAppChatsScreen> createState() => _WhatsAppChatsScreenState();
 }
 
 class _WhatsAppChatsScreenState extends State<WhatsAppChatsScreen> {
-  late final WhatsAppWebService _service;
+  late final WhatsAppChatApi _service;
   List<WhatsAppChatSummary>? _chats;
   String? _error;
   String _query = '';
@@ -26,7 +29,7 @@ class _WhatsAppChatsScreenState extends State<WhatsAppChatsScreen> {
   @override
   void initState() {
     super.initState();
-    _service = WhatsAppWebService(ApiClient());
+    _service = WhatsAppChatApi(ApiClient(), widget.channel);
     _load();
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => _load());
   }
@@ -59,7 +62,11 @@ class _WhatsAppChatsScreenState extends State<WhatsAppChatsScreen> {
   Future<void> _openChat(String phone, String title) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => WhatsAppChatScreen(phone: phone, title: title),
+        builder: (_) => WhatsAppChatScreen(
+          phone: phone,
+          title: title,
+          channel: widget.channel,
+        ),
       ),
     );
     await _load();

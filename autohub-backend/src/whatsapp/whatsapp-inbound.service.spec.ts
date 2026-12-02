@@ -7,6 +7,8 @@ import { MetaWhatsAppConfig } from './meta-whatsapp.config';
 import { QwenService } from '../ai/qwen.service';
 import { StockService } from '../inventory/stock.service';
 import { PhoneVerificationService } from '../phone-verification/phone-verification.service';
+import { MetaChatsService } from './meta/meta-chats.service';
+import { WaGatewayConfig } from './web/wa-gateway.config';
 
 describe('WhatsAppInboundService', () => {
   let service: WhatsAppInboundService;
@@ -20,6 +22,11 @@ describe('WhatsAppInboundService', () => {
   const qwenService = { parseIntent: jest.fn() };
   const stockService = { buildCheckStockReply: jest.fn() };
   const phoneVerification = { handleInboundMessage: jest.fn() };
+  const metaChats = {
+    isManagerActive: jest.fn().mockResolvedValue(false),
+    saveOutbound: jest.fn().mockResolvedValue({}),
+  };
+  const botConfig = { botPauseAfterManagerMinutes: 120 };
 
   const textPayload = {
     object: 'whatsapp_business_account',
@@ -48,6 +55,8 @@ describe('WhatsAppInboundService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    metaChats.isManagerActive.mockResolvedValue(false);
+    metaChats.saveOutbound.mockResolvedValue({});
     phoneVerification.handleInboundMessage.mockResolvedValue(null);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -58,6 +67,8 @@ describe('WhatsAppInboundService', () => {
         { provide: MetaWhatsAppConfig, useValue: metaConfig },
         { provide: QwenService, useValue: qwenService },
         { provide: StockService, useValue: stockService },
+        { provide: MetaChatsService, useValue: metaChats },
+        { provide: WaGatewayConfig, useValue: botConfig },
         { provide: PhoneVerificationService, useValue: phoneVerification },
       ],
     }).compile();
@@ -224,6 +235,8 @@ describe('WhatsAppInboundService', () => {
         { provide: MetaWhatsAppConfig, useValue: { fallbackAccessToken: '' } },
         { provide: QwenService, useValue: qwenService },
         { provide: StockService, useValue: stockService },
+        { provide: MetaChatsService, useValue: metaChats },
+        { provide: WaGatewayConfig, useValue: botConfig },
         { provide: PhoneVerificationService, useValue: phoneVerification },
       ],
     }).compile();
@@ -336,7 +349,9 @@ describe('WhatsAppInboundService', () => {
   it('answers a Vinly verification code even without a tenant, skipping Qwen', async () => {
     historyService.findByExternalMessageId.mockResolvedValue(null);
     tenantResolver.resolveByPhoneNumberId.mockResolvedValue(null);
-    phoneVerification.handleInboundMessage.mockResolvedValue('✅ Номер подтверждён');
+    phoneVerification.handleInboundMessage.mockResolvedValue(
+      '✅ Номер подтверждён',
+    );
     metaWhatsAppService.sendTextMessage.mockResolvedValue({ messageId: 'out' });
 
     await service.handleWebhookPayload(textPayload);

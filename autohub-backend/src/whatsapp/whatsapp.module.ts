@@ -29,6 +29,9 @@ import { WaGatewayClient } from './web/wa-gateway.client';
 import { WhatsAppWebService } from './web/whatsapp-web.service';
 import { WhatsAppWebController } from './web/whatsapp-web.controller';
 import { WaGatewayWebhookController } from './web/wa-gateway-webhook.controller';
+import { MetaChatsService } from './meta/meta-chats.service';
+import { MetaTemplatesService } from './meta/meta-templates.service';
+import { MetaController } from './meta/meta.controller';
 
 @Module({
   imports: [
@@ -53,6 +56,7 @@ import { WaGatewayWebhookController } from './web/wa-gateway-webhook.controller'
     MessageHistoryController,
     WhatsAppWebController,
     WaGatewayWebhookController,
+    MetaController,
   ],
   providers: [
     WhatsAppService,
@@ -67,6 +71,8 @@ import { WaGatewayWebhookController } from './web/wa-gateway-webhook.controller'
     WaGatewayConfig,
     WaGatewayClient,
     WhatsAppWebService,
+    MetaChatsService,
+    MetaTemplatesService,
   ],
   exports: [
     WhatsAppService,

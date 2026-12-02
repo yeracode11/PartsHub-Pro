@@ -14,6 +14,9 @@ import 'package:autohub_b2b/widgets/offline_placeholder.dart';
 import 'package:autohub_b2b/utils/auth_guard.dart';
 import 'package:autohub_b2b/screens/whatsapp/meta_whatsapp_connect_screen.dart';
 import 'package:autohub_b2b/screens/whatsapp/whatsapp_web_card.dart';
+import 'package:autohub_b2b/screens/whatsapp/whatsapp_chats_screen.dart';
+import 'package:autohub_b2b/screens/whatsapp/whatsapp_templates_screen.dart';
+import 'package:autohub_b2b/services/api/whatsapp_chat_api.dart';
 
 enum _ScreenState { loading, ready, forbidden, error }
 
@@ -205,7 +208,7 @@ class _WhatsAppScreenState extends State<WhatsAppScreen> {
             ),
             const SizedBox(height: 16),
             if (_connection != null)
-              ..._buildConnectedBody(_connection!)
+              ..._buildConnectedBody(_connection!, isOwner)
             else
               ..._buildNotConnectedBody(isOwner),
           ],
@@ -214,7 +217,10 @@ class _WhatsAppScreenState extends State<WhatsAppScreen> {
     );
   }
 
-  List<Widget> _buildConnectedBody(WhatsAppConnectionModel connection) {
+  List<Widget> _buildConnectedBody(
+    WhatsAppConnectionModel connection,
+    bool isOwner,
+  ) {
     return [
       const _StatusPill(label: 'Подключен', color: Color(0xFF16A34A)),
       const SizedBox(height: 20),
@@ -227,6 +233,37 @@ class _WhatsAppScreenState extends State<WhatsAppScreen> {
         const SizedBox(height: 12),
         _infoRow('Display name', connection.displayName!),
       ],
+      const SizedBox(height: 20),
+      Row(
+        children: [
+          Expanded(
+            child: FilledButton.icon(
+              icon: const Icon(Icons.chat_outlined),
+              label: const Text('Чаты'),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      const WhatsAppChatsScreen(channel: WhatsAppChannel.meta),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.article_outlined),
+              label: const Text('Шаблоны'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => WhatsAppTemplatesScreen(isOwner: isOwner),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     ];
   }
 

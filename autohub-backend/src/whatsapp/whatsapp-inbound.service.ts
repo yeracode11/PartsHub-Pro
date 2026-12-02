@@ -9,6 +9,8 @@ import { QwenService } from '../ai/qwen.service';
 import { QwenIntentResult } from '../ai/qwen-intent.types';
 import { StockService } from '../inventory/stock.service';
 import { PhoneVerificationService } from '../phone-verification/phone-verification.service';
+import { META_CHANNEL, MetaChatsService } from './meta/meta-chats.service';
+import { WaGatewayConfig } from './web/wa-gateway.config';
 import {
   formatGreeting,
   formatHandoff,
@@ -34,6 +36,8 @@ export class WhatsAppInboundService {
     private readonly qwenService: QwenService,
     private readonly stockService: StockService,
     private readonly phoneVerification: PhoneVerificationService,
+    private readonly metaChats: MetaChatsService,
+    private readonly botConfig: WaGatewayConfig,
   ) {}
 
   /**
@@ -74,6 +78,7 @@ export class WhatsAppInboundService {
     recipientWaId: string;
     type: string;
     textBody?: string;
+    profileName?: string;
   }): Promise<void> {
     const existing = await this.messageHistoryService.findByExternalMessageId(
       event.messageId,
@@ -110,7 +115,12 @@ export class WhatsAppInboundService {
       whatsappConnectionId: tenant.connection.id,
       phone: event.from,
       externalMessageId: event.messageId,
-      metadata: { wabaId: event.wabaId },
+      metadata: {
+        wabaId: event.wabaId,
+        channel: META_CHANNEL,
+        source: 'customer',
+        profileName: event.profileName ?? null,
+      },
     };
 
     if (event.type !== 'text') {
@@ -148,6 +158,21 @@ export class WhatsAppInboundService {
 
     this.logger.log(`META MESSAGE SAVED messageId=${event.messageId}`);
 
+    // Менеджер недавно отвечал из Vinly — бот не вмешивается в разговор.
+    const managerActive = await this.metaChats
+      .isManagerActive(
+        tenant.organizationId,
+        event.from,
+        this.botConfig.botPauseAfterManagerMinutes,
+      )
+      .catch(() => false);
+    if (managerActive) {
+      this.logger.log(
+        `[BOT] skipped: manager active organizationId=${tenant.organizationId}`,
+      );
+      return;
+    }
+
     const intent = await this.resolveQwenIntent(text, tenant.organizationId);
     const replyText = await this.buildOutboundReply(
       tenant.organizationId,
@@ -155,7 +180,7 @@ export class WhatsAppInboundService {
       intent,
     );
 
-    await this.sendWhatsAppText(
+    const outboundId = await this.sendWhatsAppText(
       tenant.connection,
       event.phoneNumberId,
       event.recipientWaId,
@@ -163,6 +188,24 @@ export class WhatsAppInboundService {
       event.messageId,
       intent && CATALOG_INTENTS.has(intent.intent) ? 'stock' : 'echo',
     );
+
+    // Ответ бота виден в чате магазина рядом с вопросом покупателя.
+    if (outboundId !== null && tenant.connection.id) {
+      await this.metaChats
+        .saveOutbound(
+          { id: tenant.connection.id, organizationId: tenant.organizationId },
+          event.from,
+          replyText,
+          outboundId,
+          'bot',
+          null,
+        )
+        .catch((error: unknown) =>
+          this.logger.warn(
+            `[BOT] reply not saved to history: ${error instanceof Error ? error.message : String(error)}`,
+          ),
+        );
+    }
   }
 
   /**
@@ -303,7 +346,7 @@ export class WhatsAppInboundService {
     body: string,
     inboundMessageId: string,
     kind: 'echo' | 'stock' | 'verify',
-  ): Promise<void> {
+  ): Promise<string | undefined | null> {
     const envToken = this.metaConfig.fallbackAccessToken?.trim();
     const connectionToken = connection.accessToken?.trim();
     const accessToken = envToken || connectionToken;
@@ -317,7 +360,7 @@ export class WhatsAppInboundService {
       this.logger.error(
         `META outbound skipped: access token not configured inboundMessageId=${inboundMessageId}`,
       );
-      return;
+      return null;
     }
 
     this.logger.log(`META outbound token source=${tokenSource} kind=${kind}`);
@@ -338,12 +381,14 @@ export class WhatsAppInboundService {
           `META ECHO SENT messageId=${inboundMessageId} outboundId=${result.messageId ?? 'n/a'}`,
         );
       }
+      return result.messageId;
     } catch (error) {
       this.logger.error(
         `META outbound failed kind=${kind} inboundMessageId=${inboundMessageId}: ${
           error instanceof Error ? error.message : String(error)
         }`,
       );
+      return null;
     }
   }
 }

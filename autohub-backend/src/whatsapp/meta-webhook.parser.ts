@@ -25,6 +25,7 @@ export function parseMetaInboundEvents(
         if (!msg.id || !msg.from) continue;
 
         const from = msg.from.trim();
+        const contact = value?.contacts?.find((c) => c.wa_id === from);
 
         events.push({
           phoneNumberId,
@@ -34,6 +35,7 @@ export function parseMetaInboundEvents(
           recipientWaId: from,
           type: msg.type,
           textBody: msg.type === 'text' ? msg.text?.body : undefined,
+          profileName: contact?.profile?.name?.trim() || undefined,
         });
       }
     }
